@@ -1,0 +1,45 @@
+# Your progress and settings: never part of the project
+/saves/*
+!/saves/README.md
+*.sav
+*.sav_bak*
+*.ab
+*.blpd
+controls.txt
+wallet.json
+Import/
+Backups/
+save-backups/
+
+# Track the native package. Keep other files in these folders local.
+/game/*
+!/game/README.md
+/content/
+*.xapk
+*.obb
+*.kkh
+!/game/game.kkh
+*.blpk
+*.so
+*.dex
+
+# Built on your computer, some of it from the game
+/build/
+/host/build/
+/recomp/tests/build/
+target/
+*.o
+*.a
+*.app/
+*.keystore
+__pycache__/
+*.pyc
+
+# The rest
+/ios/
+log.txt
+log-previous.txt
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
