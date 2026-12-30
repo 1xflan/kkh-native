@@ -101,6 +101,33 @@ settings, to see all keys and change them.
 The current save is `files/default.sav` in there. Deleting the folder deletes your progress. Removing the app doesn't.
 Git ignores saves, settings and local build outputs. The native game bundle uses Git LFS.
 
+## Report a crash
+
+Close the game if it’s still open, then follow the steps for your platform to reproduce the crash with detailed logging.
+
+### Windows
+
+1. Press **Win + R**, paste the following command, and press **Enter**.
+
+   ```text
+   "%LOCALAPPDATA%\Programs\KKH Native\KKH Native.exe" --verbose
+   ```
+
+2. When the game closes, press **Win + R** again and open `%LOCALAPPDATA%\KKHNative`. Look for `log.txt`.
+
+### Mac
+
+1. Open **Terminal** and run the following command.
+
+   ```sh
+   "/Applications/KKH Native.app/Contents/MacOS/KKH Native" --verbose
+   ```
+
+   If the installer put the app in your home Applications folder, start the path with `$HOME/Applications` inside the quotes.
+2. When the game closes, open **Finder**, press **Command + Shift + G**, and go to `~/Library/Application Support/KKHNative`. Look for `log.txt`.
+
+Send `log.txt` to `0xflan` on Discord with your OS version and what happened just before the game closed. If you already reopened the game once, look in `log-previous.txt` for the crash. If the log is empty or missing, mention whether you saw the game window before it closed. You can remove any personal information from the log before sending it.
+
 ## Known gaps
 
 If you run into a bug, reach out to `0xflan` on Discord.
