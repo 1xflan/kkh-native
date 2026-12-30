@@ -8,34 +8,49 @@ KKH Native is an independent project I started to make Kim Kardashian: Hollywood
 - No sale pages, and no Facebook or rating pop-ups
 - Brings in your save from Android or iPhone
 
-## Clone the repository
-
-Install Git and Git LFS. Open Command Prompt on Windows or Terminal on Mac and run these commands from the folder where you want the checkout.
-
-```text
-git lfs install
-git clone https://github.com/1xflan/khh-native.git
-cd khh-native
-git lfs pull --include=game/game.kkh
-```
-
-Both installers use the bundled `game/game.kkh`. It includes the soundtrack, restored places, furniture, clothes and available art from 2021 and 2022. The 2021 and 2022 art was recovered by [KKH Revival](https://kkhrevival.github.io/revival/); see [Credits](#credits).
-
 ## Install and play on Windows
 
-Use 64-bit Windows 10 version 1803 or later, or 64-bit Windows 11. Allow about 4 GB of free space for the checkout and installation. Keep an internet connection for the first install while it downloads Python and Zig.
+Use 64-bit Windows 10 version 1803 or later, or 64-bit Windows 11. Allow about 4 GB of free space and an internet connection for the first install.
 
-1. From the checkout in Command Prompt, run `install.cmd`. You can also open the `khh-native` folder in File Explorer and double-click `install.cmd`.
-2. Wait for the installer to build the engine. The game opens when installation finishes.
-3. To play again, open **KKH Native** from the desktop or Start menu, or open the installed executable from Command Prompt.
+### One-command installation
 
-   ```bat
-   "%LOCALAPPDATA%\Programs\KKH Native\KKH Native.exe"
-   ```
+First install [Git for Windows](https://git-scm.com/download/win) and [Git LFS](https://git-lfs.com/) if you don't already have them. Then open **Command Prompt** (not PowerShell) and paste this entire line:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Join-Path $env:USERPROFILE 'kkh-native'; if (-not (Test-Path $p)) { git -c filter.lfs.process= -c filter.lfs.smudge= -c filter.lfs.required=false clone https://github.com/1xflan/kkh-native.git $p; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; & (Join-Path $p 'install.ps1')"
+```
+
+It creates a checkout in `%USERPROFILE%\kkh-native`, downloads about 1 GB of game data, installs any required Python and Zig tools, and builds the engine. This takes a few minutes after the download, and the game opens automatically when installation finishes. If the game data download is interrupted after the checkout is created, run the same command again.
+
+If you already cloned the project somewhere else, open its folder in Command Prompt and run:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+If the game data is already downloaded, you can also double-click `install.cmd` in File Explorer. Use `install.cmd --no-open` to install without launching the game.
+
+To play again, open **KKH Native** from the desktop or Start menu, or run:
+
+```bat
+"%LOCALAPPDATA%\Programs\KKH Native\KKH Native.exe"
+```
 
 ## Install and play on Mac
 
-Use a Mac with an Apple chip and macOS 12 or newer. From the checkout, run `./install.sh`. The installer puts **KKH Native** in Applications and opens it. Open **KKH Native** from Applications to play again.
+Use a Mac with an Apple chip and macOS 12 or newer. Install Git and Git LFS, then run these commands in Terminal:
+
+```sh
+git lfs install
+git clone https://github.com/1xflan/kkh-native.git
+cd kkh-native
+git lfs pull --include=game/game.kkh
+./install.sh
+```
+
+The installer puts **KKH Native** in Applications and opens it. Open **KKH Native** from Applications to play again.
+
+Both installers use the bundled `game/game.kkh`. It includes the soundtrack, restored places, furniture, clothes and available art from 2021 and 2022. The 2021 and 2022 art was recovered by [KKH Revival](https://kkhrevival.github.io/revival/); see [Credits](#credits).
 
 To update on either platform, close the game, run `git pull` in the checkout and run the installer again. Your progress stays.
 
@@ -137,7 +152,6 @@ If you run into a bug, reach out to `0xflan` on Discord.
   those stories instead.
 - iPhone saves were tested with a save rewritten into the iPhone's layout, not yet with one from a real iPhone.
 - Macs with an Intel chip aren't supported.
-- The Windows version and its installer have only run in Wine on a Mac so far, not on a real Windows PC.
 - Accented letters can't be typed.
 
 ## For developers
@@ -151,6 +165,14 @@ If you run into a bug, reach out to `0xflan` on Discord.
 | `prebuilt/` | The ready-made Mac program and Windows executable |
 
 After changing `host/` or `server/`, run `./package_mac.sh prebuilt` and `./package_windows.sh` on a Mac (need Rust, and MinGW for Windows). `docs/architecture.md` explains how it fits together.
+
+On Windows, after installation, run the native regression tests from the checkout with Python 3.11 or newer:
+
+```bat
+python tools/test_windows.py --repeats 8 --soak 300
+```
+
+The suite uses isolated saves and covers engine initialization, missing or corrupt game data and DLLs, different window sizes, and a five-minute scripted stress run. Reports and logs are saved under `build/windows-qa/`.
 
 ## Credits
 

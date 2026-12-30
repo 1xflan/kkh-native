@@ -46,14 +46,22 @@ int kkh_call_slow(Cpu *c, u64 a) {
     return (int)c->unwinding;
 }
 
+#ifdef KKH_DLL
+Cpu *kkh_tls_current(void); void kkh_tls_set(Cpu *);     /* engine.dll: Windows does not give this LoadLibrary'd DLL its own implicit TLS slot */
+#define CURRENT kkh_tls_current()
+#define SET_CURRENT(c) kkh_tls_set(c)
+#else
 static __thread Cpu *current;
-Cpu *kkh_current(void) { return current; }
+#define CURRENT current
+#define SET_CURRENT(c) (current = (c))
+#endif
+Cpu *kkh_current(void) { return CURRENT; }
 void call_guest(Cpu *c, uint64_t addr) {
     if (UNLIKELY(c->unwinding)) { kkh_fatal(c, addr, "host code called the guest while an exception was passing through it"); abort(); }
     u64 lr = c->x[30]; c->x[30] = 0;            /* no unwind data at 0: the guest unwinder stops here */
-    Cpu *was = current; current = c;
+    Cpu *was = CURRENT; SET_CURRENT(c);
     if (!CALLR(c, addr)) c->x[30] = lr;
-    current = was;
+    SET_CURRENT(was);
 }
 
 u64 kkh_cntvct(void) {                           /* 1 GHz counter, cntfrq reads the same rate */

@@ -51,24 +51,48 @@ struct Entry { uint32_t at, packed, size; uint16_t method; };
 static std::unordered_map<std::string, Entry> g_ent;
 static uint32_t u32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static uint16_t u16(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
+static bool in_range(size_t at, size_t n, size_t end) { return at <= end && n <= end - at; }
 bool assets_open(const std::string &path) {
-    g_map = os_map_file(path, g_size); if (!g_map || g_size < 22) return false;
-    size_t e = g_size - 22; while (e && u32(g_map + e) != 0x06054b50) { if (g_size - e > 70000) return false; e--; }
-    size_t n = u16(g_map + e + 10), p = u32(g_map + e + 16);
-    for (size_t i = 0; i < n && p + 46 <= g_size && u32(g_map + p) == 0x02014b50; i++) {
-        size_t nl = u16(g_map + p + 28); uint32_t lh = u32(g_map + p + 42);
-        g_ent[std::string((const char *)g_map + p + 46, nl)] = {lh, u32(g_map + p + 20), u32(g_map + p + 24), u16(g_map + p + 10)};
-        p += 46 + nl + u16(g_map + p + 30) + u16(g_map + p + 32);
+    if (g_map) os_unmap_file(g_map, g_size);
+    g_ent.clear(); g_size = 0; g_map = os_map_file(path, g_size);
+    auto bad = [] { g_ent.clear(); if (g_map) os_unmap_file(g_map, g_size); g_map = nullptr; g_size = 0; return false; };
+    if (!g_map || g_size < 22) return bad();
+    size_t e = g_size - 22;
+    while (u32(g_map + e) != 0x06054b50 || u16(g_map + e + 20) != g_size - e - 22) {
+        if (!e || g_size - e - 22 >= 65535) return bad();
+        e--;
     }
-    return !g_ent.empty();
+    size_t n = u16(g_map + e + 10), p = u32(g_map + e + 16), bytes = u32(g_map + e + 12);
+    // The format uses ordinary single-disk ZIP, not multipart or Zip64 archives.
+    if (!n || u16(g_map + e + 4) || u16(g_map + e + 6) || u16(g_map + e + 8) != n || !in_range(p, bytes, e)) return bad();
+    size_t central = p, end = p + bytes;
+    for (size_t i = 0; i < n; i++) {
+        if (!in_range(p, 46, end) || u32(g_map + p) != 0x02014b50) return bad();
+        size_t nl = u16(g_map + p + 28), length = 46 + nl + u16(g_map + p + 30) + u16(g_map + p + 32);
+        uint32_t lh = u32(g_map + p + 42), packed = u32(g_map + p + 20), unpacked = u32(g_map + p + 24);
+        uint16_t method = u16(g_map + p + 10), flags = u16(g_map + p + 8);
+        if (!in_range(p, length, end) || !in_range(lh, 30, central) || u32(g_map + lh) != 0x04034b50 ||
+            (flags & 1) || (method != 0 && method != 8) || (method == 0 && packed != unpacked) ||
+            u16(g_map + lh + 8) != method || u16(g_map + lh + 26) != nl) return bad();
+        size_t header = 30 + nl + u16(g_map + lh + 28);
+        if (!in_range(lh, header, central) || !in_range((size_t)lh + header, packed, central) ||
+            memcmp(g_map + lh + 30, g_map + p + 46, nl)) return bad();
+        size_t data = (size_t)lh + header;
+        if (data > UINT32_MAX) return bad();
+        if (!g_ent.emplace(std::string((const char *)g_map + p + 46, nl), Entry{(uint32_t)data, packed, unpacked, method}).second) return bad();
+        p += length;
+    }
+    if (p != end) return bad();
+    return true;
 }
-static const uint8_t *body(const Entry &e) { const uint8_t *h = g_map + e.at; return h + 30 + u16(h + 26) + u16(h + 28); }
+static const uint8_t *body(const Entry &e) { return g_map + e.at; }
 bool package_find(const char *name, std::vector<uint8_t> &out) {
     auto i = g_ent.find(name); if (i == g_ent.end()) return false;
     const Entry &e = i->second; out.resize(e.size);
-    if (e.method == 0) { memcpy(out.data(), body(e), e.size); return true; }
+    if (e.method == 0) { if (e.size) memcpy(out.data(), body(e), e.size); return true; }
     void *z = kkh_z_new(0, 0, 0); size_t a = e.packed, b = e.size; int r = kkh_z_run(z, body(e), &a, out.data(), &b, 4); kkh_z_free(z);
-    return r == 1 && b == e.size;
+    if (r == 1 && b == e.size) return true;
+    out.clear(); return false;
 }
 bool asset_find(const char *name, Asset &o) {
     static std::mutex m; static std::map<std::string, std::vector<uint8_t>> unpacked;

@@ -120,11 +120,12 @@ int main(int argc, char **argv) {
     if (g_paths.assets.empty()) g_paths.assets = plat_bundled("game.kkh");
     make_dirs(g_paths.save); { string l = g_paths.save + "/log.txt"; os_rename(l.c_str(), (g_paths.save + "/log-previous.txt").c_str()); g_log = os_fopen(l.c_str(), "wb"); }
     crash_handler();
-    if (!assets_open(g_paths.assets)) { plat_message("KKH Native", "The game data is missing:\n" + g_paths.assets); return 1; }
+    if (!assets_open(g_paths.assets)) { logf_("The game data is missing or invalid: %s", g_paths.assets.c_str()); plat_message("KKH Native", "The game data is missing or damaged:\n" + g_paths.assets); return 1; }
     if (string t = only_load ? "" : saves_import(g_paths.save); !t.empty()) { if (script) logf_("import: %s", t.c_str()); else plat_message("Import a save", t); }
     std::vector<uint8_t> so;
     if (lib) { FILE *f = os_fopen(lib, "rb"); uint8_t b[65536]; size_t n; while (f && (n = fread(b, 1, sizeof b, f))) so.insert(so.end(), b, b + n); if (f) fclose(f); }
-    else package_find("lib/arm64-v8a/libstardomkim.so", so);
+    else if (!package_find("lib/arm64-v8a/libstardomkim.so", so)) so.clear();
+    if (so.empty()) { logf_("The game engine is missing or unreadable in the package"); plat_message("KKH Native", "The game engine is missing or damaged. Run the installer again."); return 1; }
     // Glu's consent form asked to agree to a service that no longer exists. The library's own setting leaves it out,
     // so nothing is shown and nothing is agreed to. (Its settings are a text inside the library.)
     auto settings = [](uint8_t *b, uint8_t *e) {
@@ -135,7 +136,7 @@ int main(int argc, char **argv) {
     if (!so.empty()) settings(so.data(), so.data() + so.size());
 #endif
     kkh_fatal = fatal;
-    if (so.empty() || !kkh_load(so.data(), so.size(), resolve, nullptr)) { plat_message("KKH Native", string("The game could not be loaded: ") + kkh_error()); return 1; }
+    if (!kkh_load(so.data(), so.size(), resolve, nullptr)) { logf_("The game could not be loaded: %s", kkh_error()); plat_message("KKH Native", string("The game could not be loaded: ") + kkh_error()); return 1; }
 #ifdef KKH_RECOMP       // the translated engine first checks that the file is the one it was made from
     { uint8_t *m = (uint8_t *)(uintptr_t)kkh_base(); settings(m, m + 0xa00000); }
 #endif

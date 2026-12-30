@@ -40,7 +40,9 @@ def engine(package):
     for p in sorted([*(ROOT / "recomp").glob("*.py"), *(ROOT / "recomp/runtime").iterdir()]): h.update(p.name.encode() + p.read_bytes().replace(b"\r\n", b"\n"))
     if dll.exists() and stamp.exists() and stamp.read_text() == h.hexdigest(): print("The engine is up to date."); return dll
     work, zig = BUILD / "engine", BUILD / "zig"; shutil.rmtree(work, True)
-    exe = next(zig.glob("*/zig.exe"), None) if (zig / "ready").exists() else None; need = 200 if exe else 750      # MB; the compiler takes 500 of them
+    exe = next(zig.glob("*/zig.exe"), None) if (zig / "ready").exists() else None
+    if exe and not (exe.parent / "lib").is_dir(): exe = None                              # a leftover zig.exe without its libraries cannot compile
+    need = 200 if exe else 750      # MB; the compiler takes 500 of them
     if shutil.disk_usage(BUILD).free < need << 20: stop(f"Not enough free disk space: building the engine needs about {need} MB.")
     work.mkdir(); (work / "lib.so").write_bytes(so)
     if not exe:
@@ -88,7 +90,9 @@ def main():
     BUILD.mkdir(exist_ok=True)
     dll = engine(GAME); TO.mkdir(parents=True, exist_ok=True)
     place(GAME, TO / "game.kkh"); place(dll, TO / "engine.dll"); place(ready, exe)
-    saves(); shortcuts(exe); print(f"\nInstalled: {exe}")
+    saves()
+    if not os.environ.get("KKH_NO_SHORTCUTS"): shortcuts(exe)
+    print(f"\nInstalled: {exe}")
     if not os.environ.get("KKH_NO_OPEN"): os.startfile(exe)
 
 if __name__ == "__main__":
