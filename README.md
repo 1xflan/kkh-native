@@ -174,6 +174,22 @@ python tools/test_windows.py --repeats 8 --soak 300
 
 The suite uses isolated saves and covers engine initialization, missing or corrupt game data and DLLs, different window sizes, and a five-minute scripted stress run. Reports and logs are saved under `build/windows-qa/`.
 
+### Windows verification
+
+The 30 December 2026 test run passed all 21 regression cases: nine invalid/missing-file cases, eight engine loads, three window sizes, and a five-minute stress run.
+
+- The character naming dialog now accepts mouse and keyboard input without crashing or prematurely submitting the default name.
+- An incorrect boutique tutorial question was repaired to match its existing answer choices. The packaged quest records and archive integrity were checked.
+- Story play-testing reached Level 4, including the introductory photo shoot, Hollywood party, networking, rival encounter, manager meeting, five-star PopGlam headshots, and the Career Management quest. The next modeling assignment was unlocked, and a clean restart restored progress.
+
+These are targeted Windows checks, not a play-through of every story or a new Mac test. Gameplay tests used isolated saves, with audio muted.
+
+To check the boutique dialogue in the bundled package without changing it:
+
+```bat
+python tools/repair_boutique_package.py --check game/game.kkh
+```
+
 ## Credits
 
 - **[KKH Revival](https://kkhrevival.github.io/revival/)** recovered art that is missing from the Android versions of the game. 42,423 of those picture

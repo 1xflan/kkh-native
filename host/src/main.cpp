@@ -77,7 +77,16 @@ void save_picture(const uint8_t *p, int w, int h, const char *path) { LOG("pictu
 // ---- text entry: the game shows the text itself, we only edit it
 static struct { bool on; string s; int filter, max; uint64_t mgr; } g_text;
 void text_begin(const char *s, int filter, int max, uint64_t mgr) { LOG("text entry: \"%s\" filter %d max %d", s, filter, max); g_text = {true, s, filter, max, mgr}; plat_text(true); }
-void text_end() { if (!g_text.on) return; g_text.on = false; plat_text(false); app_text_done(g_text.s, g_text.mgr, false); }
+void text_end() {
+    if (!g_text.on) return;
+    g_text.on = false; plat_text(false);
+#ifndef _WIN32
+    app_text_done(g_text.s, g_text.mgr, false);
+#endif
+    // On Windows this request came from the dialog itself. Its click handler
+    // already closes the dialog; echoing a dismiss callback would re-enter it.
+    // Physical Enter/Escape still deliver a completion through text_event().
+}
 static bool allowed(char c) {
     if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr(" ._-", c)) return c != 0;
     return g_text.filter == 2 || (g_text.filter == 1 && strchr("!@#$^&*()+=:;?,<>'/\\\"", c));

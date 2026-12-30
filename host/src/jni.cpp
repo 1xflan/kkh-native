@@ -97,7 +97,14 @@ static void kv_set(const string &k, const string &v) {
 
 static void native(const char *sym, std::function<void(Cpu *, uint64_t)> f) {
     uint64_t a = kkh_sym(sym); if (!a) { logf_("no %s in the library", sym); return; }
-    Frame fr; f(thread_cpu(), a);
+    Cpu *c = thread_cpu();
+#ifdef KKH_RECOMP
+    // A Java callback can synchronously re-enter the engine (for example when
+    // dismissing text input). Continue below the active guest frame, not from
+    // the thread's idle stack pointer, or the interrupted frames are overwritten.
+    if (Cpu *active = kkh_current()) c = active;
+#endif
+    Frame fr; f(c, a);
 }
 static const string AP = "Java_csdk_glucentralservices_util_AndroidPlatform_";
 static JV http(Call &k) {       // (url, method, headers[], body, timeout, callback)
@@ -115,6 +122,12 @@ static JV http(Call &k) {       // (url, method, headers[], body, timeout, callb
 }
 static Obj *made(const string &c) { return local(mk(Obj::PLAIN, c)); }
 static JV Ov(Obj *o) { JV v; v.l = o; return v; }
+
+#ifdef _WIN32
+// Touch-down hides Android's on-screen keyboard; the physical desktop keyboard
+// must remain active until the dialog actually dismisses it (or Enter/Escape).
+static thread_local bool t_touch_down;
+#endif
 
 // Glu's Java libraries report over an event bus the library listens to
 static void publish(const char *channel, const char *action, const string &json) {
@@ -143,7 +156,11 @@ static std::unordered_map<string, Fn> &answers() {
     {"BlammoRenderer.formatCurrentTime", [](Call &k) { int64_t t = k.a[0].d > 0 ? (int64_t)k.a[0].d : 0; if (!t) return Sv(when(0, "%I:%M %p"));
         return Sv((k.a[1].i & 1) ? when(t, "%b %d at %I:%M %p") : (k.a[2].i & 1) ? when(t, "%b %d %Y") : when(t, "%I:%M %p")); }},
     {"BlammoRenderer.requestKeyboardInput", [](Call &k) { text_begin(k.str(0), k.a[1].i, k.a[2].i, k.a[3].j); return none(); }},
-    {"BlammoRenderer.dismissKeyboard", [](Call &) { text_end(); return none(); }},
+    {"BlammoRenderer.dismissKeyboard", [](Call &) {
+#ifdef _WIN32
+        if (t_touch_down) return none();
+#endif
+        text_end(); return none(); }},
     {"AnalyticsFactory.createAnalytics", [](Call &) { later(20, [] {      // the library waits for this identifier before it asks for its settings
         publish("#csdk.gluAnalytics.evt", "sessionID", "{\"id\":\"" + uuid() + "\"}"); publish("#csdk.gluAnalytics.evt", "analyticsDeviceID", "{\"id\":\"" + g_device_id + "\"}"); });
         return Ov(made("com/glu/plugins/gluanalytics/Analytics")); }},
@@ -319,7 +336,15 @@ void app_touch(int what, float x, float y) {
     static float x0, y0; static int64_t t0; static bool tap;
     if (what == 0) { x0 = x; y0 = y; t0 = os_clock(1); tap = true; }
     if (std::max(std::fabs(x - x0), std::fabs(y - y0)) > std::max(15.f, (float)g_game_h * .02f)) tap = false;
-    if (what == 0) br("AppTouchDown", x, y, 0, 0); else if (what == 2) br("AppTouchUp", x, y, 0, 0, (int)(tap && os_clock(1) - t0 < 500000000));
+    if (what == 0) {
+#ifdef _WIN32
+        t_touch_down = true;
+#endif
+        br("AppTouchDown", x, y, 0, 0);
+#ifdef _WIN32
+        t_touch_down = false;
+#endif
+    } else if (what == 2) br("AppTouchUp", x, y, 0, 0, (int)(tap && os_clock(1) - t0 < 500000000));
     else { Frame f; Obj *ax = prim<6>(1), *ay = prim<6>(1), *id = prim<4>(1); memcpy(ax->b.data(), &x, 4); memcpy(ay->b.data(), &y, 4); br("AppTouchMove", 1, ax, ay, id); }
 }
 void app_text(const string &s, uint64_t mgr) { Frame f; br("KeyboardInputMgrChanged", jstr(s), mgr); }
